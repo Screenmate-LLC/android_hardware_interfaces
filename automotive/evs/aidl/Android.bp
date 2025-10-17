@@ -45,6 +45,10 @@ aidl_interface {
             vndk: {
                 enabled: false,
             },
+            apex_available: [
+                "//apex_available:platform",
+                "com.android.car.framework",
+            ],
             min_sdk_version: "29",
         },
     },

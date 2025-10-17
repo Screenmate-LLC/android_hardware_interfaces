@@ -37,6 +37,7 @@ aidl_interface {
                 "//apex_available:platform",
                 "com.android.media.swcodec",
                 "com.android.neuralnetworks",
+                "com.android.car.framework",
             ],
             min_sdk_version: "29",
         },

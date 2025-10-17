@@ -33,6 +33,7 @@ aidl_interface {
                 "com.android.btservices",
                 "com.android.media.swcodec",
                 "com.android.neuralnetworks",
+                "com.android.car.framework",
             ],
             min_sdk_version: "29",
         },
