@@ -19,6 +19,9 @@
 #include <android/hardware/sensors/2.0/types.h>
 
 #include <android-base/file.h>
+#include <android-base/parseint.h>
+#include <android-base/properties.h>
+#include <android-base/strings.h>
 #include "hardware_legacy/power.h"
 
 #include <dlfcn.h>
@@ -28,6 +31,7 @@
 #include <fstream>
 #include <functional>
 #include <thread>
+#include <unordered_set>
 
 namespace android {
 namespace hardware {
@@ -45,6 +49,21 @@ typedef V2_0::implementation::ISensorsSubHal*(SensorsHalGetSubHalFunc)(uint32_t*
 typedef V2_1::implementation::ISensorsSubHal*(SensorsHalGetSubHalV2_1Func)(uint32_t*);
 
 static constexpr int32_t kBitsAfterSubHalIndex = 24;
+
+// Comma-separated SensorType values that are dropped from the sub-HALs' sensor lists.
+static constexpr char kDisabledSensorTypesProp[] = "ro.vendor.sensors.disabled_types";
+
+static std::unordered_set<int32_t> getDisabledSensorTypes() {
+    std::unordered_set<int32_t> types;
+    const std::string prop = ::android::base::GetProperty(kDisabledSensorTypesProp, "");
+    for (const std::string& token : ::android::base::Split(prop, ",")) {
+        int32_t type;
+        if (::android::base::ParseInt(::android::base::Trim(token), &type)) {
+            types.insert(type);
+        }
+    }
+    return types;
+}
 
 /**
  * Set the subhal index as first byte of sensor handle and return this modified version.
@@ -487,11 +506,14 @@ void HalProxy::initializeSubHalListFromConfigFile(const char* configFileName) {
 }
 
 void HalProxy::initializeSensorList() {
+    const std::unordered_set<int32_t> disabledTypes = getDisabledSensorTypes();
     for (size_t subHalIndex = 0; subHalIndex < mSubHalList.size(); subHalIndex++) {
         auto result = mSubHalList[subHalIndex]->getSensorsList([&](const auto& list) {
             for (SensorInfo sensor : list) {
                 if (!subHalIndexIsClear(sensor.sensorHandle)) {
                     ALOGE("SubHal sensorHandle's first byte was not 0");
+                } else if (disabledTypes.count(static_cast<int32_t>(sensor.type)) != 0) {
+                    ALOGI("Skipping disabled sensor: %s", sensor.name.c_str());
                 } else {
                     ALOGV("Loaded sensor: %s", sensor.name.c_str());
                     sensor.sensorHandle = setSubHalIndex(sensor.sensorHandle, subHalIndex);
